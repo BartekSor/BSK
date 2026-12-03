@@ -1,0 +1,39 @@
+1. Obliczenie skrótu MD5(hex) podanego słowa:
+
+	echo -n "TWOJE_SLOWO" | openssl dgst -md5 -hex, można uzyc tez printf '%s' 'TWOJE_SLOWO'....
+
+2. Obliczenie skrótu SHA-256(hex) podanego słowa:
+
+	echo -n "TWOJE_SLOWO" | openssl dgst -sha256 -hex
+
+3. Obliczenie skrótu SHA-512(hex) podanego słowa:
+
+	echo -n "TWOJE_SLOWO" | openssl dgst -sha512 -hex
+
+4. Obliczenie skrótu Argon(hex) podanego słowa:
+
+	Argon2id(Both-hybrid):
+
+		openssl kdf -keylen <KEYLEN> -kdfopt pass:<WORD> -kdfopt salt:<SALT> -kdfopt iter:<ITER> -kdfopt memcost:<MEMCOST> ARGON2ID | tr -d ':' | tr '[:upper:]' '[:lower:]'
+
+	Argon2i(Side-channel attacks):
+
+		openssl kdf -keylen <KEYLEN> -kdfopt pass:<WORD> -kdfopt salt:<SALT> -kdfopt iter:<ITER> -kdfopt memcost:<MEMCOST> ARGON2I | tr -d ':' | tr '[:upper:]' '[:lower:]'
+
+	Argon2d(GPU / ASIC attacks):
+
+		openssl kdf -keylen <KEYLEN> -kdfopt pass:<WORD> -kdfopt salt:<SALT> -kdfopt iter:<ITER> -kdfopt memcost:<MEMCOST> ARGON2D | tr -d ':' | tr '[:upper:]' '[:lower:]'
+
+5. Obliczenie skrótu Bcrypt podanego słowa:
+
+	docker run mazurkatarzyna/htpasswd:latest -nbB user <WORD>
+
+	nastepnie zamienic w hashu poczatek z $2y$ na $2b$
+
+		wariant zamiany wyniku na hex: echo -n '$2b$05$RESZTA_HASHA' | od -An -tx1 | tr -d ' \n' | tr '[:upper:]' '[:lower:]'
+
+6. Znajdywanie funkcji hashujacej - po prostu wklejamy hash ale w hashid najlepiej robic to w ' '. Jezeli nie znajdzie to mozna recznie probowac poznane funkcje.
+
+	
+
+	
