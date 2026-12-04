@@ -1,0 +1,124 @@
+1. Wygenerowanie kluczy RSA (publiczny i prywatny) o dlugosci 2048bity, wyeksportowanie ich do plikow oraz przeslanie do serwera jako file:
+
+	prywatny: openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem 
+
+	publiczny z prywatnego: openssl pkey -in private.pem -pubout -out public.pem
+
+	przeslanie(publicznego): curl -X POST http://127.0.0.1:3001/upload/public -H "Content-Type: multipart/form-data" -H "Content-Type: application/json" -F "file=@public.pem"
+
+2. Wygenerowanie kluczy EC krzywych eliptycznych (publiczny i prywatny) z wykorzystaniem krzywej prime256v1, wyeksportowanie ich do plikow oraz przeslanie do serwera jako file:
+
+	prywatny: openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out ec_private.pem
+
+	publiczny z prywatnego: openssl pkey -in ec_private.pem -pubout -out ec_public.pem
+
+	przeslanie(publicznego): curl -X POST http://127.0.0.1:3002/upload/ec/public -H "Content-Type: multipart/form-data" -H "Content-Type: application/json" -F "file=@ec_public.pem"
+
+3. Wygenerowanie kluczy RSA (publiczny i prywatny) o dlugosci 1024bity, wyeksportowanie ich do plikow oraz przeslanie do serwera jako file ale w application/json:
+
+	openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:1024 -out private_key.pem
+
+	openssl pkey -in private_key.pem -pubout -out public_key.pem
+
+	priv=$(tr -d '\r' < private_key.pem | sed ':a;N;$!ba;s/\n/\\n/g') && pub=$(tr -d '\r' < public_key.pem | sed ':a;N;$!ba;s/\n/\\n/g') && curl -i -X POST http://127.0.0.1:3003/checkkeys -H "Content-Type: application/json" -d "{\"private_key_pem\":\"$priv\",\"public_key_pem\":\"$pub\"}"
+
+4. Pobranie klucza prywatnego RSA i naglowkow, wygenerowanie klucza publicznego i sprawdzenie dlugosci:
+	
+	curl -sS -D headers.txt -o priv.pem http://127.0.0.1:3004/getprivkey (przykładowy endpoint)
+	
+	cat headers.txt (wyświetlenie naglowkow dla session_id np)
+
+	openssl pkey -in priv.pem -pubout -out pub.pem (wygenerowanie klucza publicznego)
+
+	openssl pkey -in priv.pem -text -noout | head -n 5 (sprawdzenie ile bitow)
+
+	curl -i -X POST http://127.0.0.1:3004/submit -F "public_key_file=@pub.pem" -F "session_id=TWOJE_SESSION_ID" (przykładowe wyslanie w multipart form data)
+
+5. Pobranie klucza prywatnego EC i naglowkow, wygenerowanie klucza publicznego i sprawdzenie dlugosci:
+
+	curl -sS -D headers.txt -o priv.pem  http://127.0.0.1:3005/getprivkey
+
+	cat headers.txt
+
+	openssl ec -in priv.pem -pubout -out pub.pem
+
+	openssl ec -in priv.pem -text -noout | head -n 6
+
+	curl -i -X POST http://127.0.0.1:3005/submit   -F "public_key_file=@pub.pem"   -F "session_id=3d2462eebd76c567"
+
+6. Pobranie klucza publicznego RSA i naglowkow (np session_id, word) i zaszyfrowanie słowa algorytmem RSA-2048 oraz paddingiem OAEP:
+
+	curl -sS -D headers6.txt -o public_key.pem http://127.0.0.1:3006/encrypt
+
+	cat headers6.txt
+
+	printf "%s" "Trenton" > word.txt 
+
+	openssl pkeyutl -encrypt -pubin -inkey public_key.pem -pkeyopt rsa_padding_mode:oaep -in word.txt -out cipher.enc
+
+	curl -i -F "session_id=x6dTQwi4PfA" -F "encrypted_file=@cipher.enc" http://127.0.0.1:3006/submit
+
+7. Pobranie archiwum zip i naglowkow, rozpakowanie, dekodowanie base64, odszyfrowanie RSA-4096 OAEP i wyslanie JSON-em:
+
+	curl -sS -D headers7.txt -o paczka.zip http://127.0.0.1:3007/decrypt
+
+	cat headers7.txt
+
+	unzip -l paczka.zip
+
+	unzip paczka.zip
+
+	base64 -d encrypted.txt > cipher.bin
+
+	openssl pkeyutl -decrypt -inkey private_key.pem -pkeyopt rsa_padding_mode:oaep -in cipher.bin -out slowo.txt
+
+	cat slowo.txt
+
+	curl -i -X POST http://127.0.0.1:3007/submit -H "Content-Type: application/json" -d '{"session_id": "TWOJE_SESSION_ID", "decrypted_word": "ODSZFROWANE_SLOWO"}'
+
+8. Generowanie kluczy RSA-1024, eksport klucza publicznego i prywatnego, szyfrowanie OAEP, kodowanie base64 i wyslanie plikow:
+
+	openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:1024 -out keys.pem
+
+	openssl pkey -in keys.pem -pubout -out public_key.pem (eksport publicznego)
+
+	openssl pkey -in keys.pem -out private_key.pem (eksport prywatnego)
+
+	printf "%s" "TWOJE_SLOWO" > plaintext.txt
+
+	openssl pkeyutl -encrypt -pubin -inkey public_key.pem -pkeyopt rsa_padding_mode:oaep -in plaintext.txt -out cipher.bin
+
+	base64 cipher.bin > ciphertext.txt
+
+	curl -i -X POST http://127.0.0.1:3008/decrypt -F "private_key=@private_key.pem" -F "public_key=@public_key.pem" -F "plaintext=@plaintext.txt" -F "ciphertext=@ciphertext.txt"
+
+9. Pobranie klucza prywatnego i naglowkow (X-Session-Id, X-Word), podpis RSA-PSS (SHA-256, salt=32), kodowanie base64 i wyslanie pliku signature_b64:
+
+	curl -sS -D headers9.txt -o private_key.pem http://127.0.0.1:3009/sign
+
+	cat headers9.txt
+
+	printf "%s" "SLOWO_Z_X_WORD" > word9.txt
+
+	openssl pkeyutl -sign -inkey private_key.pem -pkeyopt rsa_padding_mode:pss -pkeyopt rsa_pss_saltlen:32 -digest sha256 -in word9.txt -out sig.bin
+
+	base64 sig.bin > signature.b64
+
+	curl -i -X POST http://127.0.0.1:3009/submit -F "session_id=TWOJE_SESSION_ID" -F "signature_b64=@signature.b64"
+
+10. Pobranie paczki challenge.zip i naglowkow (X-Session-Id, X-Word), rozpakowanie, weryfikacja RSA-PSS (SHA-256, salt=32) i wyslanie wyniku na port 3010:
+
+	curl -sS -D headers10.txt -o challenge.zip http://127.0.0.1:3010/verify
+
+	cat headers10.txt
+
+	unzip challenge.zip
+
+	printf "%s" "SLOWO_Z_X_WORD" > word10.txt
+
+	base64 -d signature.b64 > sig10.bin
+
+	openssl pkeyutl -verify -pubin -inkey public_key.pem -pkeyopt rsa_padding_mode:pss -pkeyopt rsa_pss_saltlen:32 -digest sha256 -in word10.txt -sigfile sig10.bin
+
+	curl -i -X POST http://127.0.0.1:3010/submit -F "session_id=TWOJE_SESSION_ID" -F "word=SLOWO_Z_X_WORD" -F "public_key_pem=@public_key.pem" -F "signature_b64=@signature.b64" -F "user_verified=true"
+	

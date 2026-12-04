@@ -1,0 +1,62 @@
+1. Zaszyfrowanie podanego słowa przy uzyciu AES-256 w trybie ECB, następnie zakodowanie w base64:
+
+	echo -n 'TWOJE_SLOWO' | openssl enc -e -aes-256-ecb -K 'TWOJ_KLUCZ' | base64
+		
+			lub
+
+	echo -n 'TWOJE_SLOWO' | openssl enc -aes-256-ecb -K 'TWOJ_KLUCZ' -a
+
+2. Odkoduj podane slowo base64, następnie odszyfruj AES-256 w trybie ECB:
+
+	echo -n 'ENCRYPTED_B64' | base64 -d | openssl enc -d -aes-256-ecb -K "TWOJ_KLUCZ"
+
+3. Zaszyfrowanie podanego słowa przy uzyciu CAMELLIA-128 w trybie ECB, następnie zakodowanie w base64:
+
+	echo -n 'TWOJE_SLOWO' | openssl enc -e -camellia-128-ecb -K "TWOJ_KLUCZ" | base64
+
+4. Odkoduj podane slowo base64, następnie odszyfruj CAMELLIA-128 w trybie ECB:
+
+	echo -n 'ENCRYPTED_B64' | base64 -d | openssl enc -d -camellia-128-ecb -K "TWOJ_KLUCZ"
+
+5. Wygenerowanie klucza 192 bity, zaszyfrowanie podanego słowa przy uzyciu ARIA-192 w trybie ECB, następnie zakodowanie w base64:
+
+	openssl rand -hex 24 (24 bajty * 8 = 192bity)
+
+	echo -n 'TWOJE_SLOWO' | openssl enc -e -aria-192-ecb -K 'TWOJ_KLUCZ' | base64
+
+6. Wygenerowanie klucza 128 bit, wygenerowanie wektora inicjalizującego IV 128 bit, zaszyfrowanie podanego słowa przy uzyciu AES-128 w trybie CBC, następnie zakodowanie w base64:
+
+	openssl rand -hex 16 (16 bajtow * 8 = 128bity)
+
+	openssl rand -hex 16 (16 bajtow * 8 = 128bity)
+
+	printf '%s' "TWOJE_SLOWO" | openssl enc -e -aes-128-cbc -K "TWOJ_KLUCZ_HEX" -iv "TWOJ_IV_HEX" | base64
+
+7. Odkoduj podane slowo base64, następnie odszyfruj AES-256 w trybie CBC, z kluczem wygenerowanym na podstawie hasła przy użyciu funkcji PBKDF2, oraz losowego wektora inicjalizującego, bez soli:
+
+	printf '%s' "ENCRYPTED_B64" | base64 -d | openssl enc -d -aes-256-cbc -pbkdf2 -nosalt -pass "pass:TWOJE_HASLO" -iv "TWOJ_IV"
+
+8. Odkoduj podane slowo base64, następnie odszyfruj 3DES w trybie CBC, z kluczem wygenerowanym na podstawie hasła przy użyciu funkcji PBKDF2, oraz losowego wektora inicjalizującego, bez soli:
+
+	printf '%s' "ENCRYPTED_B64" | base64 -d | openssl enc -d -des-ede3-cbc -pbkdf2 -nosalt -pass "pass:TWOJE_HASLO" -iv "TWOJ_IV"
+
+9. Odkoduj podane slowo base64, następnie odszyfruj AES-256 w trybie ECB, z kluczem wygenerowanym na podstawie hasła przy użyciu funkcji PBKDF2, bez soli, liczba iteracji 356:
+
+	printf '%s' "TWOJE_ENCRYPTED_B64" | base64 -d | openssl enc -d -aes-256-ecb -pbkdf2 -iter 356 -nosalt -pass "pass:TWOJE_HASLO"
+
+10. Zgadywanie algorytmu:
+
+
+	Możliwe algorytmy: aes-128-ecb, aes-128-cbc, aes-128-cfb, aes-128-ctr, aes-128-ofb, aes-192-ecb, aes-192-cbc, aes-256-ecb, aes-256-cbc, aes-256-cfb, aes-256-ctr, aes-256-ofb,
+	 des-ecb, des-cbc, des-cfb, des-ede3, des-ede3-cbc, camellia-128-ecb, camellia-128-cbc, camellia-256-ecb, camellia-256-cbc, bf-ecb, bf-cbc, idea-ecb, rc2-cbc, rc4, sm4-ecb, sm4-cbc 
+
+	1. Długość key_hex (znaki x 4 = bity):
+	- 16 znaków (64 bity): des-*, rc2-*, rc4 (oraz bf-* przy krótkim kluczu)
+	- 32 znaki (128 bitów): aes-128-*, camellia-128-*, sm4-*, idea-ecb, bf-* (często 128 bitów)
+	- 48 znaków (192 bity): aes-192-*, des-ede3, des-ede3-cbc
+	- 64 znaki (256 bitów): aes-256-*, camellia-256-*
+
+	2. iv_hex (brak lub długość w znakach):
+	- brak / puste: tryby bez IV (*-ecb, des-ede3, rc4) -> bez flagi -iv
+	- 16 znaków (64 bity): blok 8B z IV (des-cbc, des-cfb, des-ede3-cbc, bf-cbc, rc2-cbc)
+	- 32 znaki (128 bitów): blok 16B z IV (aes-*, camellia-*, sm4-cbc w cbc/cfb/ctr/ofb)
